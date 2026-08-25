@@ -2,6 +2,20 @@
 #ifndef TIME_H
 #define TIME_H
 
+/******************************************************************************
+ time.h
+这是bgs库里面的time相关头文件，内含time相关聚合体，时钟模板类，
+
+
+
+
+
+
+
+
+
+*******************************************************************************/
+
 #include<iostream>
 #include<chrono>
 #include<string>
@@ -9,6 +23,7 @@
 #include<functional>
 #include<tuple>
 #include<thread>
+#include<random>
 
 // 时间单位：指定要获取/打印的时间以什么粒度表示
 enum class TimeUnit{
@@ -49,7 +64,8 @@ public:
     void doWork();                                                   // 执行 _work 中保存的任务
     void setArgsTuple(Args&&...args);                                // 把要传给任务函数的参数打包成元组 _tp
 
-    void set(std::function<void(Args...)> work,Args&&...args);   // 一次性设置任务函数及其参数
+    void set(std::function<void(Args...)> work,Args&&...args);      // 一次性设置任务函数及其参数
+    void set_ire_args(const double& max,const double& min);         //设置ire模式下面的最大值和最小值
 
 private:
     long long                                   _time;      // 间隔时间（毫秒）
@@ -57,6 +73,10 @@ private:
     std::tuple<Args...>                         _tp;        // 任务函数的参数元组
     TickMode                                    _mod;       // 工作模式
     bool                                        _isrunning; // 运行状态标志：true 表示运行中
+    std::mt19937 _gen{ std::random_device{}() };            //随机引擎，只创建一次，由随机数生成器作为种子就地构造
+    std::uniform_real_distribution<double>      _dist;      //分布器，用于调用随机引擎从而诞生高质量随机数，默认构造是[0.0, 1.0]
+    double                                      _random_max;    //随机模式下最大值
+    double                                      _random_min;    //随机模式下最小值
 
 
 public:
@@ -148,7 +168,17 @@ void TickClock<Args...>::doWork(){
     else{
         std::cout<<"invalid function"<<std::endl;
     }
+    
 }
+
+//修改时钟的随机范围，最大值和最小值
+template<typename ...Args>
+void TickClock<Args...>::set_ire_args(const double& min,const double& max){
+    _random_min=min;
+    _random_max=max;
+}
+
+
 
 
 // 启动时钟：循环检测时间间隔，每隔 _time 毫秒执行一次任务。
@@ -157,19 +187,39 @@ void TickClock<Args...>::doWork(){
 template<typename ...Args>
 void TickClock<Args...>::start(){
     _isrunning=true;
-    auto begin = std::chrono::steady_clock::now();      // 计时起点
-    auto interval = std::chrono::milliseconds{_time};   // 目标间隔（毫秒）
-    while(_isrunning){
-        auto now = std::chrono::steady_clock::now();    // 当前时间点
+    if(_mod==TickMode::REG){
+        auto begin = std::chrono::steady_clock::now();      // 计时起点
+        auto interval = std::chrono::milliseconds{_time};   // 目标间隔（毫秒）
+        while(_isrunning){
+            auto now = std::chrono::steady_clock::now();    // 当前时间点
 
-        auto delta = now - begin;                       // 距离上次触发已经过去多久
+            auto delta = now - begin;                       // 距离上次触发已经过去多久
 
-        if(delta >= interval)
-        {
-            doWork();           // 到时间了，执行任务
-            begin = now;        // 重置计时起点
+            if(delta >= interval)
+            {
+                doWork();           // 到时间了，执行任务
+                begin = now;        // 重置计时起点
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10)); // 短暂休眠，避免忙等
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(10)); // 短暂休眠，避免忙等
+    }
+    else if(_mod==TickMode::IRE){
+        _dist.param(typename decltype(_dist)::param_type{_random_min,_random_max});
+        auto begin = std::chrono::steady_clock::now();      // 计时起点
+        while(_isrunning){
+            auto interval = _dist(_gen);       
+            auto targetDuration = std::chrono::duration<double, std::milli>{ interval};
+            auto now = std::chrono::steady_clock::now();    // 当前时间点
+
+            auto delta = now - begin;                       // 距离上次触发已经过去多久
+
+            if(delta >= targetDuration)
+            {
+                doWork();           // 到时间了，执行任务
+                begin = now;        // 重置计时起点
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10)); // 短暂休眠，避免忙等
+        }
     }
 }
 
@@ -179,7 +229,9 @@ void TickClock<Args...>::finish(){
     _isrunning=false;
 }
 
+/********************************************************************* */
 
+//
 
 
 #endif

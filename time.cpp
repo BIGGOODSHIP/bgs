@@ -205,8 +205,8 @@ int main(){
     std::function<void(int,int)> func=[](int a,int b){std::cout<<"a="<<a<<"b="<<b<<std::endl;
         std::cout.flush();};
     TC.set(func,12,13);
-    TC.setTime(1000);
-    TC.setMode(TickMode::REG);
+    TC.set_ire_args(1000.0,6000.0);
+    TC.setMode(TickMode::IRE);
     TC.start();
 
     return 0;

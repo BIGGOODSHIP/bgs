@@ -1,0 +1,185 @@
+#pragma once
+#ifndef TIME_H
+#define TIME_H
+
+#include<iostream>
+#include<chrono>
+#include<string>
+#include<ctime>
+#include<functional>
+#include<tuple>
+#include<thread>
+
+// 时间单位：指定要获取/打印的时间以什么粒度表示
+enum class TimeUnit{
+    Milliseconds,   // 毫秒
+    Seconds,        // 秒
+    Minutes,        // 分钟
+    Hours,          // 小时
+    Days,           // 天
+    Months,         // 月
+    Years,          // 年
+};
+
+// 时间类型：区分“基准时间”和“本地时间”（主要体现在小时上）
+enum class TimeType{
+    Base,   // 基准时间（UTC 时间）
+    Local,  // 本地时间
+};
+
+
+// 时钟工作模式：决定 TickClock 按什么节奏触发任务
+enum class TickMode{
+    REG,    // 固定间隔（regular intervals）
+    IRE,    // 不规则间隔（irregular intervals）
+};
+
+// 模板类 TickClock
+// 一个定时器：按设定的时间间隔周期性地执行某个任务。
+// Args... 是任务函数的参数类型，可传入任意个数、任意类型的参数。
+template<typename ...Args>
+class TickClock{
+public:
+    void start();                                                    // 启动时钟，开始周期性工作
+    void finish();                                                   // 结束时钟，停止工作
+    void setTime(const long long& interval);                         // 设置间隔时间（单位：毫秒）
+    void setWork(std::function<void(Args...)> work);                 // 设置这个时钟需要执行的任务函数
+    void setMode(const TickMode& mod);                               // 设置时钟的工作模式
+    bool isRunning();                                                // 查询时钟当前是否正在运行
+    void doWork();                                                   // 执行 _work 中保存的任务
+    void setArgsTuple(Args&&...args);                                // 把要传给任务函数的参数打包成元组 _tp
+
+    void set(std::function<void(Args...)> work,Args&&...args);   // 一次性设置任务函数及其参数
+
+private:
+    long long                                   _time;      // 间隔时间（毫秒）
+    std::function<void(Args...args)>            _work;      // 要执行的任务函数
+    std::tuple<Args...>                         _tp;        // 任务函数的参数元组
+    TickMode                                    _mod;       // 工作模式
+    bool                                        _isrunning; // 运行状态标志：true 表示运行中
+
+
+public:
+    // 构造函数：默认间隔 1000 毫秒、模式 REG、未运行，任务为空操作
+    TickClock():_time(1000),_mod(TickMode::REG)
+    ,_isrunning(false),_tp()
+    {
+        _work=[](Args...){};
+    }
+
+    // 析构函数：结束时钟
+    ~TickClock(){
+        finish();
+    }
+    // 禁止拷贝构造和拷贝赋值
+    // 一个时钟只允许存在一份
+    TickClock(const TickClock& other)=delete;
+    TickClock& operator=(const TickClock& other)=delete;
+
+    // 移动构造和移动赋值
+    TickClock(TickClock&& other);
+    TickClock& operator=(TickClock&& other);
+
+};
+
+// 移动构造函数：转移各项资源，并把原对象的运行状态置为 false
+template<typename ...Args>
+TickClock<Args...>::TickClock(TickClock&& other):_time(other._time),
+_mod(other._mod),_isrunning(other._isrunning),_tp(std::move(other._tp)){
+    _work=std::move(other._work);
+    other._isrunning=false;
+}
+
+// 移动赋值运算符：转移各项资源，并把原对象的运行状态置为 false
+template<typename ...Args>
+TickClock<Args...>& TickClock<Args...>::operator=(TickClock&& other){
+    _time=other._time;
+    _mod=other._mod;
+    _isrunning=other._isrunning;
+    _tp=std::move(other._tp);
+    _work=std::move(other._work);
+    other._isrunning=false;
+    return *this;
+}
+
+// 设置间隔时间（毫秒）
+template<typename ...Args>
+void TickClock<Args...>::setTime(const long long& interval){
+    this->_time=interval;
+}
+
+// 设置工作模式
+template<typename ...Args>
+void TickClock<Args...>::setMode(const TickMode& mode){
+    this->_mod=mode;
+}
+
+// 查询是否正在运行
+template<typename ...Args>
+bool TickClock<Args...>::isRunning(){
+    return this->_isrunning;
+}
+
+// 设置任务函数
+template<typename ...Args>
+void TickClock<Args...>::setWork(std::function<void(Args...)> work){
+    this->_work=std::move(work);
+}
+
+// 将参数打包成元组保存
+template<typename ...Args>
+void TickClock<Args...>::setArgsTuple(Args&&... args){
+    this->_tp=std::make_tuple(std::forward<Args>(args)...);
+}
+
+// 一次性设置任务函数和它的参数
+template<typename ...Args>
+void TickClock<Args...>::set(std::function<void(Args...)> work,Args&&...args){
+    setWork(std::move(work));
+    setArgsTuple(std::forward<Args>(args)...);
+}
+
+// 执行任务：若 _work 有效则用元组里的参数调用它，否则提示函数无效
+template<typename ...Args>
+void TickClock<Args...>::doWork(){
+    if(_work){
+        std::apply(_work,_tp);
+    }
+    else{
+        std::cout<<"invalid function"<<std::endl;
+    }
+}
+
+
+// 启动时钟：循环检测时间间隔，每隔 _time 毫秒执行一次任务。
+// 每次循环先计算距离上次触发过了多久，达到间隔就 doWork() 并重置计时起点；
+// 循环内每次休眠 10 毫秒以避免空转占用 CPU。
+template<typename ...Args>
+void TickClock<Args...>::start(){
+    _isrunning=true;
+    auto begin = std::chrono::steady_clock::now();      // 计时起点
+    auto interval = std::chrono::milliseconds{_time};   // 目标间隔（毫秒）
+    while(_isrunning){
+        auto now = std::chrono::steady_clock::now();    // 当前时间点
+
+        auto delta = now - begin;                       // 距离上次触发已经过去多久
+
+        if(delta >= interval)
+        {
+            doWork();           // 到时间了，执行任务
+            begin = now;        // 重置计时起点
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10)); // 短暂休眠，避免忙等
+    }
+}
+
+// 结束时钟：把运行状态标志置为 false，让 start() 中的循环退出
+template<typename ...Args>
+void TickClock<Args...>::finish(){
+    _isrunning=false;
+}
+
+
+
+
+#endif

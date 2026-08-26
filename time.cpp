@@ -1,7 +1,17 @@
 #include"time.h"
+#include<windows.h>
 
+namespace bgs::time{
 
+    time_t getFromEpoch();
 
+    void printTimeFromEpoch(TimeUnit timeunit);
+
+    long long getCurrentTime(TimeUnit timeunit,TimeType timetype);
+
+    std::string getCurTimebyString(TimeType timetype);
+
+}
 //********************************************************************************
 // 函数名：getFromEpoch
 // 功能：获取从纪元（1970-01-01 00:00:00 UTC）起至当前时刻的秒数。
@@ -15,7 +25,7 @@
 //   内部使用 std::chrono::system_clock 获取系统时钟的当前时间点，
 //   再通过 to_time_t 转换为 C 风格的 time_t 类型返回。
 //********************************************************************************
-time_t getFromEpoch(){
+time_t bgs::time::getFromEpoch(){
     auto now=std::chrono::system_clock::now();
     std::time_t time=std::chrono::system_clock::to_time_t(now);
     return time;
@@ -36,7 +46,7 @@ time_t getFromEpoch(){
 //   月按 30 天、年按 365 天近似换算，因此是“近似值”。
 //   若传入的时间单位非法，则打印 "timeunit error!"。
 //********************************************************************************
-void printTimeFromEpoch(TimeUnit timeunit){
+void bgs::time::printTimeFromEpoch(TimeUnit timeunit){
     time_t timeFromEpoch=getFromEpoch();
     switch(timeunit){
         case TimeUnit::Milliseconds:
@@ -85,7 +95,7 @@ void printTimeFromEpoch(TimeUnit timeunit){
 //   年需要加 1900、月需要加 1，因为 struct tm 中 tm_year 从 1900 起算、
 //   tm_mon 从 0（一月）起算。
 //********************************************************************************
-long long getCurrentTime(TimeUnit timeunit,TimeType timetype){
+long long bgs::time::getCurrentTime(TimeUnit timeunit,TimeType timetype){
     long long res=0;
     time_t timeFromEpoch=getFromEpoch();
     time_t& tfe=timeFromEpoch;
@@ -157,7 +167,7 @@ long long getCurrentTime(TimeUnit timeunit,TimeType timetype){
 //   年、月、日、分、秒均按基准时间（UTC）取，小时按 timetype 决定。
 //   示例返回值："2026-8-25|20:55:18"。
 //********************************************************************************
-std::string getCurTimebyString(TimeType timetype){
+std::string bgs::time::getCurTimebyString(TimeType timetype){
     std::string time="";
     std::string year={};
     std::string month={};
@@ -184,6 +194,101 @@ std::string getCurTimebyString(TimeType timetype){
 
 
 
+
+
+
+
+/**************************************************************************** */
+/**************************************************************************** */
+
+//TimeChain的成员函数cpp实现
+
+
+long long bgs::time::TimeChain::getNum(){
+    return this->_task_list.size();
+}
+
+void bgs::time::TimeChain::setTime(const long long time){
+    this->_time=time;
+}
+
+void bgs::time::TimeChain::insertTask(const long long index, std::function<void()> func){
+    if(index>_task_list.size()-1||index<-1){
+        std::cout<<"error for list index"<<std::endl;
+    }
+    auto task=func;
+    auto it=_task_list.begin();
+    for(long long i=0;i<index;i++){
+        it++;
+    }
+    _task_list.insert(it,task);
+
+}
+
+void bgs::time::TimeChain::delTask(const long long index){
+    if(index>_task_list.size()-1||index<-1){
+        std::cout<<"error for list index"<<std::endl;
+    }
+    auto it=_task_list.begin();
+    for(long long i=0;i<index;i++){
+        it++;
+    }
+    _task_list.erase(it);
+
+}
+
+void bgs::time::TimeChain::addTask(std::function<void()> func){
+    _task_list.push_back(func);
+}
+
+void bgs::time::TimeChain::popTask(){
+    _task_list.pop_back();
+}
+
+void bgs::time::TimeChain::setTask(const long long index,std::function<void()> func){
+    if(index>_task_list.size()-1||index<-1){
+        std::cout<<"error for list index"<<std::endl;
+    }
+    auto it=_task_list.begin();
+    for(long long i=0;i<index;i++){
+        it++;
+    }
+    *it=std::move(func);
+}
+
+void bgs::time::TimeChain::start(){
+    auto interval = std::chrono::milliseconds{_time};
+    auto it=_task_list.begin();
+    long long downnum=0;
+    auto begin=std::chrono::steady_clock::now();
+    while(downnum<this->getNum()){
+        auto now=std::chrono::steady_clock::now();
+
+        auto delta = now - begin;
+        if(delta>=interval){
+            (*it)();
+            it++;
+            begin=now;
+            downnum++;
+        }
+    }
+}
+
+/**************************************************************************** */
+/**************************************************************************** */
+
+
+
+
+
+
+
+
+
+
+
+
+
 //********************************************************************************
 // 函数名：main
 // 功能：测试入口，依次演示本文件中的各个时间函数，以及 TickClock 定时器的用法。
@@ -195,19 +300,60 @@ std::string getCurTimebyString(TimeType timetype){
 //   4. 创建一个 TickClock<int,int>，设置任务函数、参数、间隔（1000 毫秒）与
 //      固定间隔模式 REG，然后启动。启动后每隔 1 秒执行一次任务函数。
 //********************************************************************************
+
+
+using namespace bgs::time;
+void test1(){
+    TickClock<int,int> TC;
+    std::function<void(int,int)> func=[](int a,int b){std::cout<<"a="<<a<<"b="<<b<<std::endl;
+    std::cout.flush();};
+    TC.set(func,12,13);
+    TC.set_ire_args(5.0,6000.0);
+    TC.setMode(TickMode::IRE);
+    TC.start();
+    int i=0;
+    while(1){
+        i++;
+        Sleep(250);
+        if(i>=30){
+            TC.finish();
+            std::cout<<"TC已结束"<<std::endl;
+            break;
+        }
+    }
+}
+
+
+
+void func1(int arg1,int arg2){
+    std::cout<<"1="<<arg1<<" and 2="<<arg2<<std::endl;
+}
+void func2(std::string name){
+    std::cout<<"I am "<<name<<std::endl;
+}
+void test2(){
+    std::function<void()> a1=[](){
+        func1(11,21);
+    };
+    std::function<void()> a2=[](){
+        func2("baohaofan");
+    };
+
+    TimeChain TC;
+    TC.addTask(a1);
+    TC.addTask(a2);
+    TC.setTime(2500);
+    TC.popTask();
+    TC.start();
+}
 int main(){
-    printTimeFromEpoch(TimeUnit::Milliseconds);
+    /*printTimeFromEpoch(TimeUnit::Milliseconds);
     auto time=getCurrentTime(TimeUnit::Hours,TimeType::Base);
     std::cout<<time<<std::endl;
     auto string=getCurTimebyString(TimeType::Local);
     std::cout<<string<<std::endl;
-    TickClock<int,int> TC;
-    std::function<void(int,int)> func=[](int a,int b){std::cout<<"a="<<a<<"b="<<b<<std::endl;
-        std::cout.flush();};
-    TC.set(func,12,13);
-    TC.set_ire_args(1000.0,6000.0);
-    TC.setMode(TickMode::IRE);
-    TC.start();
+    test1();*/
 
+    test2();
     return 0;
 }

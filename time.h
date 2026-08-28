@@ -1,4 +1,5 @@
 #pragma once
+
 #ifndef TIME_H
 #define TIME_H
 
@@ -7,12 +8,12 @@
 这是bgs库里面的time相关头文件，内含time相关聚合体，
 TickClock时钟模板类,实现定时或不定时完成函数功能。
 TimeChain时间链类，实现顺序执行任务,可以设置时间间隔。
+StopWatch秒表类，实现高精度计时，可以设置时间单位。
 
 
 
 
-
-
+以及时间相关的自由函数,用于便利开发过程时间相关的调用
 
 
 *******************************************************************************/
@@ -29,8 +30,21 @@ TimeChain时间链类，实现顺序执行任务,可以设置时间间隔。
 #include<mutex>
 #include<list>
 #include<unordered_map>
+#include<vector>
 
 
+//********************TimeClock模板类 时钟************************************ */
+/**************************************************************************** */
+/**************************************************************************** */
+
+//*************************************************************************** */
+//TickClock使用说明
+//TickClock类start()前要求参数设置完毕，中途读写参数会造成静默UB，
+//setTime,setWork等不能再start()后再调用
+//start()后只能finish()操作
+
+// - - - - - - - - - - - - 
+//*************************************************************************** */
 namespace bgs::time{
 
     // 时间单位：指定要获取/打印的时间以什么粒度表示
@@ -73,7 +87,7 @@ namespace bgs::time{
         void setArgsTuple(Args&&...args);                                // 把要传给任务函数的参数打包成元组 _tp
 
         void set(std::function<void(Args...)> work,Args&&...args);      // 一次性设置任务函数及其参数
-        void set_ire_args(const double& max,const double& min);         //设置ire模式下面的最大值和最小值
+        void set_ire_args(const double& min,const double& max);         //设置ire模式下面的最大值和最小值
 
         void run();                                                     //时钟分配给线程的run函数
 
@@ -85,11 +99,11 @@ namespace bgs::time{
         std::atomic<bool>                           _isrunning; // 运行状态标志：true 表示运行中
         std::mt19937 _gen{ std::random_device{}() };            //随机引擎，只创建一次，由随机数生成器作为种子就地构造
         std::uniform_real_distribution<double>      _dist;      //分布器，用于调用随机引擎从而诞生高质量随机数，默认构造是[0.0, 1.0]
-        double                                      _random_max;    //随机模式下最大值
-        double                                      _random_min;    //随机模式下最小值
+        double                                      _random_max=1000.0;      //随机模式下最大值
+        double                                      _random_min=0.0;         //随机模式下最小值
 
         std::thread                                 _t;             //保管该时钟对应线程
-        std::mutex                                  _mtx;           //互斥锁
+
 
 
     public:
@@ -110,39 +124,22 @@ namespace bgs::time{
         TickClock& operator=(const TickClock& other)=delete;
 
         // 移动构造和移动赋值
-        TickClock(TickClock&& other);
-        TickClock& operator=(TickClock&& other);
+        //禁止
+        TickClock(TickClock&& other)=delete;
+        TickClock& operator=(TickClock&& other)=delete;
 
     };
 
 
 };//bgs::time 声明结束
 
-/**************************************************************************** */
-/**************************************************************************** */
+
+
 
 //模板类TimeClock的成员函数实现:
 
 
-// 移动构造函数：转移各项资源，并把原对象的运行状态置为 false
-template<typename ...Args>
-bgs::time::TickClock<Args...>::TickClock(TickClock&& other):_time(other._time),
-_mod(other._mod),_isrunning(other._isrunning),_tp(std::move(other._tp)){
-    _work=std::move(other._work);
-    other._isrunning=false;
-}
 
-// 移动赋值运算符：转移各项资源，并把原对象的运行状态置为 false
-template<typename ...Args>
-bgs::time::TickClock<Args...>& bgs::time::TickClock<Args...>::operator=(TickClock&& other){
-    _time=other._time;
-    _mod=other._mod;
-    _isrunning=other._isrunning;
-    _tp=std::move(other._tp);
-    _work=std::move(other._work);
-    other._isrunning=false;
-    return *this;
-}
 
 // 设置间隔时间（毫秒）
 template<typename ...Args>
@@ -203,6 +200,9 @@ void bgs::time::TickClock<Args...>::set_ire_args(const double& min,const double&
 
 template<typename ...Args>
 void bgs::time::TickClock<Args...>::start(){
+    if(_isrunning){
+        return;
+    }
     _isrunning=true;
     _t=std::thread(&TickClock<Args...>::run,this);
 }
@@ -232,9 +232,11 @@ void bgs::time::TickClock<Args...>::run(){
     else if(_mod==TickMode::IRE){
         _dist.param(typename decltype(_dist)::param_type{_random_min,_random_max});
         auto begin = std::chrono::steady_clock::now();      // 计时起点
+        double interval=_dist(_gen);
+        std::chrono::duration<double, std::milli> targetDuration=
+         std::chrono::duration<double, std::milli>{ interval};
+
         while(_isrunning){
-            auto interval = _dist(_gen);       
-            auto targetDuration = std::chrono::duration<double, std::milli>{ interval};
             auto now = std::chrono::steady_clock::now();    // 当前时间点
 
             auto delta = now - begin;                       // 距离上次触发已经过去多久
@@ -243,6 +245,8 @@ void bgs::time::TickClock<Args...>::run(){
             {
                 doWork();           // 到时间了，执行任务
                 begin = now;        // 重置计时起点
+                interval = _dist(_gen);       
+                targetDuration = std::chrono::duration<double, std::milli>{ interval};
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(10)); // 短暂休眠，避免忙等
         }
@@ -261,11 +265,10 @@ void bgs::time::TickClock<Args...>::finish(){
 /**************************************************************************** */
 
 
-
+//*************************TimeChain类 时间链 ******************************** */
 /**************************************************************************** */
 /**************************************************************************** */
 namespace bgs::time{
-
 
     //类TicmChain：
     //时间链，一个顺序存储执行函数的链表，可以通过成员函数启动从而依次执行任务
@@ -274,9 +277,9 @@ namespace bgs::time{
             long long getNum();                                                              //获取目前任务个数
             void setTime(const long long time);                                              //设置任务间时间间隔
             void start();                                                                    //开始运行
-            void setTask(const long long index,std::function<void()> func);                  //设置时间链内某处的任务
-            void insertTask(const long long index,std::function<void()> func);               //时间链内部指定位置插入任务
-            void delTask(const long long index);                                             //删除指定位置一个任务
+            void setTask(const size_t index,std::function<void()> func);                  //设置时间链内某处的任务
+            void insertTask(const size_t index,std::function<void()> func);               //时间链内部指定位置插入任务
+            void delTask(const size_t index);                                             //删除指定位置一个任务
             void addTask(std::function<void()>);                                             //链尾加入新任务
             void popTask();                                                                  //去除链尾任务
 
@@ -294,6 +297,9 @@ namespace bgs::time{
                 _task_list=other._task_list;
             }
             TimeChain& operator=(const TimeChain& other){
+                if(this==&other){
+                    return *this;
+                }
                 _task_list=other._task_list;
                 _time=other._time;
                 return *this;
@@ -302,6 +308,109 @@ namespace bgs::time{
     };
 
 };//bgs::time 声明结束
+/**************************************************************************** */
+/**************************************************************************** */
 
 
+//************************StopWatch类 秒表 *********************************** */
+/**************************************************************************** */
+/**************************************************************************** */
+
+namespace bgs::time{
+
+    enum class SWTimeUnit{
+    NANOSECONDS,
+    MILLISECONDS,
+    SECONDS,
+};
+
+    //类StopWatch:
+    //秒表，一个用于精准计时的类
+    class StopWatch{
+        public:
+            void start();                                   //秒表开始计时
+            void finish();                                  //秒表停止计时
+            long long getResult()const;                     //获取最后一个所测时间结果值
+            bool isRunning()const;                          //获取秒表是否在运行的值
+            void lap();                                     //中途打点接口
+            std::vector<long long> getMidResults()const;    //获取计时结果集接口    
+            void reset();                                   //重置整个秒表      
+            void setUnit(const SWTimeUnit timeunit);                                 //设置时间单位
+
+
+
+        private:
+            long long                               _res=0LL;           //测量结果值
+            bool                                    _is_running=false;  //秒表是否在云翔
+            std::vector<long long>                  _mid_results;       //中途记录下的测量结果值
+            std::chrono::steady_clock::time_point   _start_time;        //使用纳秒高精度时钟记录起始时间戳
+            SWTimeUnit                              _timeunit=SWTimeUnit::MILLISECONDS;          //时间单位
+
+
+        public:
+            StopWatch()=default;
+            ~StopWatch(){
+                finish();
+            };
+
+            StopWatch(const StopWatch& other)=delete;
+            StopWatch& operator=(const StopWatch& other)=delete;
+
+            StopWatch(StopWatch&& other)noexcept{
+                _res=other._res;
+                _is_running=other._is_running;
+                _mid_results=std::move(other._mid_results);
+                _start_time=other._start_time;
+                _timeunit=other._timeunit;
+
+                other._res=0LL;
+                other._is_running=false;
+            }
+            StopWatch& operator=(StopWatch&& other)noexcept{
+                if(this==&other){
+                    return *this;
+                }
+                _res=other._res;
+                _is_running=other._is_running;
+                _mid_results=std::move(other._mid_results);
+                _start_time=other._start_time;
+                _timeunit=other._timeunit;
+
+                other._res=0LL;
+                other._is_running=false;
+
+                return *this;
+            }
+
+
+    };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+};//bgs::time 声明结束
+
+
+//自由函数
+namespace bgs::time{
+
+    time_t getFromEpoch();
+
+    void printTimeFromEpoch(TimeUnit timeunit);
+
+    long long getCurrentTime(TimeUnit timeunit,TimeType timetype);
+
+    std::string getCurTimebyString(TimeType timetype);
+
+}
 #endif

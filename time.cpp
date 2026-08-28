@@ -1,17 +1,6 @@
 #include"time.h"
 #include<windows.h>
 
-namespace bgs::time{
-
-    time_t getFromEpoch();
-
-    void printTimeFromEpoch(TimeUnit timeunit);
-
-    long long getCurrentTime(TimeUnit timeunit,TimeType timetype);
-
-    std::string getCurTimebyString(TimeType timetype);
-
-}
 //********************************************************************************
 // 函数名：getFromEpoch
 // 功能：获取从纪元（1970-01-01 00:00:00 UTC）起至当前时刻的秒数。
@@ -68,7 +57,7 @@ void bgs::time::printTimeFromEpoch(TimeUnit timeunit){
             std::cout<<"Months:"<<timeFromEpoch/(3600LL*24LL*30LL)<<std::endl;
             break;
         case TimeUnit::Years:
-            std::cout<<"Years:"<<timeFromEpoch/(3600LL*24LL*30LL*12LL)<<std::endl;
+            std::cout<<"Years:"<<timeFromEpoch/(3600LL*24LL*365LL)<<std::endl;
             break;
         default:
             std::cout<<"timeunit error!"<<std::endl;
@@ -203,18 +192,25 @@ std::string bgs::time::getCurTimebyString(TimeType timetype){
 
 //TimeChain的成员函数cpp实现
 
-
+//获取当前任务个数
 long long bgs::time::TimeChain::getNum(){
     return this->_task_list.size();
 }
 
+//设置执行任务相隔时间
 void bgs::time::TimeChain::setTime(const long long time){
     this->_time=time;
 }
 
-void bgs::time::TimeChain::insertTask(const long long index, std::function<void()> func){
-    if(index>_task_list.size()-1||index<-1){
+//在指定位置插入任务
+void bgs::time::TimeChain::insertTask(const size_t index, std::function<void()> func){
+    if(_task_list.size()==0){
         std::cout<<"error for list index"<<std::endl;
+        return;
+    }
+    else if(index>_task_list.size()-1||index<-1){
+        std::cout<<"error for list index"<<std::endl;
+        return;
     }
     auto task=func;
     auto it=_task_list.begin();
@@ -225,9 +221,15 @@ void bgs::time::TimeChain::insertTask(const long long index, std::function<void(
 
 }
 
-void bgs::time::TimeChain::delTask(const long long index){
-    if(index>_task_list.size()-1||index<-1){
+//删除指定位置的任务
+void bgs::time::TimeChain::delTask(const size_t index){
+    if(_task_list.size()==0){
         std::cout<<"error for list index"<<std::endl;
+        return;
+    }
+    else if(index>_task_list.size()-1||index<-1){
+        std::cout<<"error for list index"<<std::endl;
+        return;
     }
     auto it=_task_list.begin();
     for(long long i=0;i<index;i++){
@@ -237,17 +239,25 @@ void bgs::time::TimeChain::delTask(const long long index){
 
 }
 
+//链尾部增加新任务
 void bgs::time::TimeChain::addTask(std::function<void()> func){
     _task_list.push_back(func);
 }
 
+//链尾部删除任务
 void bgs::time::TimeChain::popTask(){
     _task_list.pop_back();
 }
 
-void bgs::time::TimeChain::setTask(const long long index,std::function<void()> func){
-    if(index>_task_list.size()-1||index<-1){
+//修改指定位置的任务
+void bgs::time::TimeChain::setTask(const size_t index,std::function<void()> func){
+    if(_task_list.size()==0){
         std::cout<<"error for list index"<<std::endl;
+        return;
+    }
+    else if(index>_task_list.size()-1||index<-1){
+        std::cout<<"error for list index"<<std::endl;
+        return;
     }
     auto it=_task_list.begin();
     for(long long i=0;i<index;i++){
@@ -256,6 +266,7 @@ void bgs::time::TimeChain::setTask(const long long index,std::function<void()> f
     *it=std::move(func);
 }
 
+//时间链开始工作
 void bgs::time::TimeChain::start(){
     auto interval = std::chrono::milliseconds{_time};
     auto it=_task_list.begin();
@@ -271,11 +282,119 @@ void bgs::time::TimeChain::start(){
             begin=now;
             downnum++;
         }
+        Sleep(10);
     }
 }
 
 /**************************************************************************** */
 /**************************************************************************** */
+
+
+
+
+/**************************************************************************** */
+/**************************************************************************** */
+
+//StopWatch的成员函数cpp实现
+
+//启动秒表
+void bgs::time::StopWatch::start(){
+    if(_is_running)
+        return;
+    this->reset();
+    _is_running=true;
+    _start_time=std::chrono::steady_clock::now();
+}
+
+//结束秒表，获得一个最终计时
+void bgs::time::StopWatch::finish(){
+    if(!_is_running)
+        return;
+    auto now=std::chrono::steady_clock::now();
+    auto delta=now-_start_time;
+    switch(_timeunit){
+        case SWTimeUnit::MILLISECONDS:{
+            _res=std::chrono::duration_cast<std::chrono::milliseconds>(delta).count();
+            break;
+        }
+        case SWTimeUnit::NANOSECONDS:{
+            _res=std::chrono::duration_cast<std::chrono::nanoseconds>(delta).count();
+            break;
+        }
+        case SWTimeUnit::SECONDS:{
+            _res=std::chrono::duration_cast<std::chrono::seconds>(delta).count();
+            break;
+        }
+        default:{
+            std::cout<<"StopWatch time unit error!"<<std::endl;
+            return;
+        }    
+    }
+    _is_running=false;
+}
+
+//获取最终计时
+long long bgs::time::StopWatch::getResult()const{
+    return _res;
+}
+
+//获取秒表运行状态
+bool bgs::time::StopWatch::isRunning()const{
+    return _is_running;
+}
+
+//中途打点，记录一个中途计时存到内部midresults容器内
+void bgs::time::StopWatch::lap(){
+    if(!_is_running)
+        return;
+    auto now=std::chrono::steady_clock::now();
+    auto delta=now-_start_time;
+    long long _mid_res;
+    switch(_timeunit){
+        case SWTimeUnit::MILLISECONDS:{
+            _mid_res=std::chrono::duration_cast<std::chrono::milliseconds>(delta).count();
+            break;
+        }
+        case SWTimeUnit::NANOSECONDS:{
+            _mid_res=std::chrono::duration_cast<std::chrono::nanoseconds>(delta).count();
+            break;
+        }
+        case SWTimeUnit::SECONDS:{
+            _mid_res=std::chrono::duration_cast<std::chrono::seconds>(delta).count();
+            break;
+        }
+        default:{
+            std::cout<<"StopWatch time unit error!"<<std::endl;
+            return;
+        }    
+    }
+    _mid_results.emplace_back(_mid_res);
+}
+
+//获取midreuslts结果集
+std::vector<long long> bgs::time::StopWatch::getMidResults()const{
+    return _mid_results;
+}
+
+//重置整个秒表
+void bgs::time::StopWatch::reset(){
+    _res=0LL;
+    _is_running=false;
+    _mid_results.clear();
+    _start_time = std::chrono::steady_clock::time_point{};
+}
+
+//设置时间单位
+void bgs::time::StopWatch::setUnit(const SWTimeUnit timeunit){
+    _timeunit=timeunit;
+}
+
+
+/**************************************************************************** */
+/**************************************************************************** */
+
+
+
 
 
 
@@ -346,14 +465,43 @@ void test2(){
     TC.popTask();
     TC.start();
 }
+
+void test3(){
+    StopWatch SW;
+    SW.setUnit(SWTimeUnit::MILLISECONDS);
+    for(int i=0;i<999;i++){
+        if(i==1){
+            SW.start();
+        }
+        if(i%15==0){
+            SW.lap();
+        }
+        std::cout<<"很奶很奶"<<std::endl;
+        Sleep(2);
+    }
+    SW.finish();
+    std::cout<<SW.getResult()<<std::endl;
+    for(int i=0;i<SW.getMidResults().size();i++){
+        std::cout<<SW.getMidResults().at(i)<<std::endl;
+    }
+}
+
+
+
+
+
+
 int main(){
     /*printTimeFromEpoch(TimeUnit::Milliseconds);
     auto time=getCurrentTime(TimeUnit::Hours,TimeType::Base);
     std::cout<<time<<std::endl;
     auto string=getCurTimebyString(TimeType::Local);
     std::cout<<string<<std::endl;
-    test1();*/
+    test1();*/ //TickClock
 
-    test2();
+    //test2();//TimeChain
+
+    test3();//StopWatch
+    while(1);
     return 0;
 }

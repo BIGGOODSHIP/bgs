@@ -420,7 +420,7 @@ void bgs::time::StopWatch::setUnit(const SWTimeUnit timeunit){
 //      固定间隔模式 REG，然后启动。启动后每隔 1 秒执行一次任务函数。
 //********************************************************************************
 
-
+/*
 using namespace bgs::time;
 void test1(){
     TickClock<int,int> TC;
@@ -486,22 +486,24 @@ void test3(){
     }
 }
 
+*/
 
 
 
 
-
-int main(){
-    /*printTimeFromEpoch(TimeUnit::Milliseconds);
+/*int main(){
+    printTimeFromEpoch(TimeUnit::Milliseconds);
     auto time=getCurrentTime(TimeUnit::Hours,TimeType::Base);
     std::cout<<time<<std::endl;
     auto string=getCurTimebyString(TimeType::Local);
     std::cout<<string<<std::endl;
-    test1();*/ //TickClock
+    test1(); //TickClock
 
-    //test2();//TimeChain
+    test2();//TimeChain
 
     test3();//StopWatch
     while(1);
     return 0;
 }
+*/
+

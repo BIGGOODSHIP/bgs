@@ -1,0 +1,9 @@
+***********************BGS-LIBARRAY*****************************
+1.time.h,time.cpp
+2.log.h,log.cpp
+3.algorithm.h,algorithm.cpp
+4.thread_pool.h,thread_pool.cpp
+****************************************************************
+这个LIB由C++实现
+所有组件均在bgs::命名空间下
+...

@@ -17,9 +17,7 @@ logger.h
 基类日志器，拥有统一接口log打印信息，子类ConsoleLogger控制台日志器,打印信息到控制台，
 子类FileLogger文件日志器，打印信息到指定文件，支持切换文件，手动管理文件流。
 
-
-
-
+LOGGER类，新型大日志器，多参数多功能。
 
 
 
@@ -126,7 +124,7 @@ namespace bgs::logger{
 
 
 
-    /*****************************************************
+    /***************************************************************************************
     LOGGER类，功能强大的日志器，适合多种情况下多模式输出日志
     mode1-输出流对象模式:0,1
     0:控制台输出模式
@@ -137,16 +135,24 @@ namespace bgs::logger{
     2:[表示这是个标签]           [LABEL]
     3:[表示这是普通信息]         [INFO]  
     4:[用户自定义LOG信息头]      [XXXX]
+    5:空                        ...
 
-    
 
-    ******************************************************/
+    核心接口:
+    void log(const std::string& context);     //调用全局设置      
+
+    void log(size_t mode1,size_t mode2,const std::string& context);   调用暂时参数
+
+    void log(size_t mode2,const std::string& context,const std::string& path);   调用暂时参数
+
+
+    ***************************************************************************************/
     class LOGGER{
         public:
         //核心输出操作
-        void log(const std::string& context);                                               //核心函数,输出日志信息
+        void log(const std::string& context);                                               //核心函数,输出日志信息,调用全局设置
         void log(size_t mode1,size_t mode2,const std::string& context);                     //核心函数,输出日志信息,重载了带模式版本
-        void log(size_t mode2,const std::string& context,const std::string& path);  //核心函数，输出日志信息,重载了带模式版本以及对应文件
+        void log(size_t mode2,const std::string& context,const std::string& path);          //核心函数，输出日志信息,重载了带模式版本以及对应文件
 
         //针对LOGGER设置操作
         void set(size_t mode1,size_t mode2);                     //设置日志器模式值
@@ -192,28 +198,6 @@ namespace bgs::logger{
         
 
     };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 };

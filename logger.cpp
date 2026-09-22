@@ -88,7 +88,8 @@ void bgs::logger::LOGGER::setpath(std::string path){
 void bgs::logger::LOGGER::check(){
     std::cout<<"mode1="<<_mode1
     <<" "<<"mode2="<<_mode2
-    <<" "<<"head="<<_now_head<<"\n";
+    <<" "<<"head="<<_now_head
+    <<" "<<"filepath="<<_path<<"\n";
 }
 
 //
@@ -145,6 +146,10 @@ void bgs::logger::LOGGER::log(const std::string& context){
         temp+="["+_now_head+"]";
         temp+=context;
     }
+    else if(_mode2==5){
+        temp+="";
+        temp+=context;
+    }
 
     //开始输出
     if(_mode1==0){
@@ -182,6 +187,10 @@ void bgs::logger::LOGGER::log(size_t mode1, size_t mode2, const std::string &con
     }
     else if(mode2==4){
         temp+="["+_now_head+"]";
+        temp+=context;
+    }
+    else if(mode2==5){
+        temp+="";
         temp+=context;
     }
 
@@ -222,6 +231,10 @@ void bgs::logger::LOGGER::log(size_t mode2, const std::string &context,const std
     }
     else if(mode2==4){
         temp+="["+_now_head+"]";
+        temp+=context;
+    }
+    else if(mode2==5){
+        temp+="";
         temp+=context;
     }
 
@@ -276,9 +289,14 @@ void test2(){
     logger.set(0,2);
     logger.check();
 
-
-
-
+    logger.log("hello world");
+    logger.set(0,0);
+    logger.log("hello world");
+    logger.set(1,4);
+    logger.log("hamhama");
+    logger.set(0,4);
+    logger.sethead("111");
+    logger.log("hamahama");
 
 }
 
@@ -288,9 +306,8 @@ void test2(){
 
 
 /*************main函数入口 */
-int main(){
+/*int main(){
     //test1();
     test2();
     return 0;
-}
-
+}*/

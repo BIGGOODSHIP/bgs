@@ -12,7 +12,9 @@ void testSingleton(){
     
 
 }
-
+#if 0
 int main(){
     testSingleton();
 }
+
+#endif

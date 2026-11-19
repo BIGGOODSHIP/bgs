@@ -12,7 +12,45 @@ struct Node{
     }
 };
 
+void doSomething(Node* root){
+    //添加遍历操作
+    return;
+}
+
+namespace bgs::tree1{
+    //递归方法遍历二叉树
+        //前序遍历
+    void preorder(Node* root){
+        if(!root){
+            return ;
+        }
+        doSomething(root);
+        preorder(root->left);
+        preorder(root->right);
+    }
+        //中序遍历
+    void midorder(Node* root){
+        if(!root){
+            return ;
+        }
+        midorder(root->left);
+        doSomething(root);
+        midorder(root->right);
+    }
+        //后序遍历
+    void postorder(Node* root){
+        if(!root){
+            return ;
+        }
+        postorder(root->left);
+        postorder(root->right);
+        doSomething(root);
+    }
+}
 namespace bgs::tree{
+    //递归方法遍历二叉树
+        //前序遍历
+    
     //非递归方法前序遍历二叉树
     void preorder(std::stack<Node*>& st,std::vector<int>& res,Node* root){
         if(!root){

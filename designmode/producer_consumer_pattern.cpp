@@ -21,7 +21,7 @@ void start(){
     std::cout<<"===生产者消费者设计模式演示开始==="<<std::endl;
     create_workers(10,10);
 }
-
+/*
 int main(){
     system("chcp 65001 > nul"); 
     start();
@@ -30,4 +30,5 @@ int main(){
     sr->_cv.notify_all();
     return 0;
 }
+*/
 

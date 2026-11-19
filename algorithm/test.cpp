@@ -1,4 +1,4 @@
-#include"tree_method.h"
+#include"tree.h"
 
 void print(std::vector<int>& res){
     for(auto x:res){
@@ -19,7 +19,7 @@ void print(std::vector<int>& res){
     pnode2->left=pnode4;
     pnode2->right=pnode5;
     pnode3->right=pnode6;
-    tree_method::postorder(st,res,pnode1);
+    bgs::tree::postorder(st,res,pnode1);
 
     
  }

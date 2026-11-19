@@ -5,6 +5,10 @@
 #include<random>
 #include<chrono>
 #include<memory>
+
+//生产者消费者设计模式
+
+
 using Task=std::function<void(int)>;
 class Producer;
 class Consumer;
